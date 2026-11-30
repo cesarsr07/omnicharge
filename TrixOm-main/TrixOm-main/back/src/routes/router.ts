@@ -5,6 +5,7 @@ import { productController } from '../controllers/productController';
 import { billPayableController } from '../controllers/billPayableController';
 import { billReceivableController } from '../controllers/billReceivableController';
 import { financialExtractController } from '../controllers/financialExtractController';
+import { assetController } from '../controllers/assetController';
 
 const router = Router();
 
@@ -64,5 +65,18 @@ router.post('/contas-receber/:id/receber', (req, res) => billReceivableControlle
 router.post('/extrato', (req, res) => financialExtractController.registrar(req, res));
 router.get('/extrato', (req, res) => financialExtractController.listar(req, res));
 router.get('/extrato/balanco', (req, res) => financialExtractController.obterBalanco(req, res));
+
+// =========================================================
+// ROTAS DE ATIVOS / PATRIMÔNIO
+// =========================================================
+router.post('/ativos', (req, res) => assetController.criar(req, res));
+router.get('/ativos', (req, res) => assetController.listar(req, res));
+router.get('/ativos/metricas', (req, res) => assetController.obterMetricas(req, res));
+router.get('/ativos/:id', (req, res) => assetController.buscarPorId(req, res));
+router.put('/ativos/:id', (req, res) => assetController.editar(req, res));
+router.delete('/ativos/:id', (req, res) => assetController.excluir(req, res));
+router.post('/ativos/:id/alocar', (req, res) => assetController.alocar(req, res));
+router.post('/ativos/:id/devolver', (req, res) => assetController.devolver(req, res));
+router.post('/ativos/:id/manutencao', (req, res) => assetController.enviarManutencao(req, res));
 
 export default router;
