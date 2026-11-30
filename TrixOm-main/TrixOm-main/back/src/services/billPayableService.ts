@@ -1,6 +1,8 @@
 import { BillPayable } from '../models/BillPayable';
-import { FinancialExtract } from '../models/FinancialExtract';
+import { financialExtractService } from './financialExtractService';
+import { eventBus } from '../events/eventBus';
 import { IBillPayable, ICreateBillPayableDTO, IUpdateBillPayableDTO } from '../types/billPayable.types';
+import { logger } from '../logger';
 
 export class BillPayableService {
   async criar(dados: ICreateBillPayableDTO): Promise<IBillPayable> {
@@ -62,13 +64,18 @@ export class BillPayableService {
     const conta = await BillPayable.findOne({ _id: id, usuario_id });
     if (!conta) return null;
 
+    if (conta.status === 'pago') {
+      logger.info(`[BillPayableService] Conta a pagar ${id} já liquidada. Retornando registro atual (idempotência).`);
+      return conta;
+    }
+
     conta.status = 'pago';
     conta.pago_em = new Date();
     await conta.save();
 
-    // Registrar no Extrato Financeiro como Saída
-    const extrato = new FinancialExtract({
-      usuario_id: conta.usuario_id,
+    // Registrar no Extrato Financeiro via FinancialExtractService
+    await financialExtractService.registrar({
+      usuario_id: conta.usuario_id.toString(),
       tipo: 'Saida',
       categoria: 'Contas a Pagar',
       titulo: conta.apelido || conta.nome_devedor,
@@ -81,7 +88,17 @@ export class BillPayableService {
       origem_id: conta._id.toString(),
       nome_contato: conta.nome_devedor,
     });
-    await extrato.save();
+
+    // Emissão do evento de domínio
+    await eventBus.publish('bill_payable.paid', {
+      conta_id: conta._id.toString(),
+      usuario_id: conta.usuario_id.toString(),
+      valor: conta.valor,
+      titulo: conta.apelido || conta.nome_devedor,
+      descricao: conta.descricao,
+      pago_em: conta.pago_em,
+      nome_contato: conta.nome_devedor,
+    });
 
     return conta;
   }

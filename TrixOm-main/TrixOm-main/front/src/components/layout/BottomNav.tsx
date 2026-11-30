@@ -8,6 +8,7 @@ import {
   Wallet,
   Receipt,
   Package,
+  Boxes,
   Users,
   User,
   LogOut,
@@ -27,6 +28,7 @@ export const BottomNav: React.FC = () => {
     { label: 'Cobranças', icon: Wallet, href: '/cobrancas' },
     { label: 'Extrato', icon: Receipt, href: '/extrato' },
     { label: 'Inventário', icon: Package, href: '/inventario' },
+    { label: 'Ativos', icon: Boxes, href: '/ativos' },
     { label: 'Contatos', icon: Users, href: '/contatos' },
     { label: 'IA', icon: Sparkles, href: '/assistente' },
   ];

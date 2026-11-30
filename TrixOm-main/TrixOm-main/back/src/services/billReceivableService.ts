@@ -1,9 +1,22 @@
 import { BillReceivable } from '../models/BillReceivable';
-import { FinancialExtract } from '../models/FinancialExtract';
+import { Contact } from '../models/Contact';
+import { financialExtractService } from './financialExtractService';
+import { eventBus } from '../events/eventBus';
 import { IBillReceivable, ICreateBillReceivableDTO, IUpdateBillReceivableDTO } from '../types/billReceivable.types';
+import { logger } from '../logger';
 
 export class BillReceivableService {
   async criar(dados: ICreateBillReceivableDTO): Promise<IBillReceivable> {
+    // Se contato_id for fornecido, complementa dados cadastrais se faltarem
+    if (dados.contato_id) {
+      const contato = await Contact.findById(dados.contato_id);
+      if (contato) {
+        if (!dados.nome_devedor) dados.nome_devedor = contato.nome;
+        if (!dados.contato && contato.telefone) dados.contato = contato.telefone;
+        if (!dados.email && contato.email) dados.email = contato.email;
+      }
+    }
+
     const conta = new BillReceivable(dados);
     return conta.save();
   }
@@ -61,13 +74,18 @@ export class BillReceivableService {
     const conta = await BillReceivable.findOne({ _id: id, usuario_id });
     if (!conta) return null;
 
+    if (conta.status === 'recebido') {
+      logger.info(`[BillReceivableService] Conta ${id} já estava recebida. Retornando registro atual (idempotência).`);
+      return conta;
+    }
+
     conta.status = 'recebido';
     conta.recebido_em = new Date();
     await conta.save();
 
-    // Registrar no Extrato Financeiro como Entrada
-    const extrato = new FinancialExtract({
-      usuario_id: conta.usuario_id,
+    // Registrar no Extrato Financeiro através do FinancialExtractService (sem bypass do service)
+    await financialExtractService.registrar({
+      usuario_id: conta.usuario_id.toString(),
       tipo: 'Entrada',
       categoria: 'Contas a Receber',
       titulo: conta.apelido || conta.nome_devedor,
@@ -80,7 +98,17 @@ export class BillReceivableService {
       origem_id: conta._id.toString(),
       nome_contato: conta.nome_devedor,
     });
-    await extrato.save();
+
+    // Emissão do evento de domínio
+    await eventBus.publish('bill_receivable.paid', {
+      conta_id: conta._id.toString(),
+      usuario_id: conta.usuario_id.toString(),
+      valor: conta.valor,
+      titulo: conta.apelido || conta.nome_devedor,
+      descricao: conta.descricao,
+      recebido_em: conta.recebido_em,
+      nome_contato: conta.nome_devedor,
+    });
 
     return conta;
   }

@@ -2,8 +2,12 @@ import express, { Application, Request, Response } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import router from './routes/router';
+import { setupPaymentSubscribers } from './events/subscribers/paymentSubscribers';
 
 export const createServer = (): Application => {
+  // Inicializa os ouvintes de eventos de domínio
+  setupPaymentSubscribers();
+
   const app: Application = express();
 
   // Middlewares de segurança e parse
@@ -32,7 +36,13 @@ export const createServer = (): Application => {
       optionsSuccessStatus: 200,
     })
   );
-  app.use(express.json());
+  app.use(
+    express.json({
+      verify: (req: any, _res, buf) => {
+        req.rawBody = buf;
+      },
+    })
+  );
   app.use(express.urlencoded({ extended: true }));
 
   // Healthcheck Route

@@ -1,9 +1,30 @@
 import { FinancialExtract } from '../models/FinancialExtract';
-import { ICreateFinancialExtractDTO, IFinancialExtract } from '../types/financialExtract.types';
+import { ICreateFinancialExtractDTO, IFinancialExtract, OrigemFinanceiraTipo } from '../types/financialExtract.types';
+import { logger } from '../logger';
 
 export class FinancialExtractService {
+  private normalizarOrigemTipo(origem?: string): OrigemFinanceiraTipo | string {
+    if (!origem) return 'avulso';
+    if (origem === 'cobranca') return 'conta_receber';
+    if (origem === 'produto') return 'venda_produto';
+    return origem;
+  }
+
   async registrar(lancamento: ICreateFinancialExtractDTO): Promise<IFinancialExtract> {
-    const extrato = new FinancialExtract(lancamento);
+    if (!lancamento.valor || lancamento.valor <= 0) {
+      throw new Error('O valor do lançamento financeiro deve ser superior a zero.');
+    }
+
+    const dadosNormalizados = {
+      ...lancamento,
+      origem_tipo: this.normalizarOrigemTipo(lancamento.origem_tipo),
+    };
+
+    logger.info(
+      `[FinancialExtractService] Registrando ${dadosNormalizados.tipo} no extrato: R$ ${dadosNormalizados.valor} (origem: ${dadosNormalizados.origem_tipo})`
+    );
+
+    const extrato = new FinancialExtract(dadosNormalizados);
     return extrato.save();
   }
 
