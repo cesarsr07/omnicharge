@@ -82,7 +82,11 @@ export interface IAssetMetrics {
   total_ativos: number;
   valor_patrimonial_total: number;
   disponiveis: number;
+<<<<<<< Updated upstream
   alocados: number;
+=======
+  alocados: number; // em_uso + emprestado
+>>>>>>> Stashed changes
   manutencao: number;
   baixados: number;
 }

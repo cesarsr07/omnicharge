@@ -2,6 +2,7 @@ import { Document, Types } from 'mongoose';
 
 export interface IBillReceivable extends Document {
   usuario_id: Types.ObjectId;
+  contato_id?: Types.ObjectId | null;
   nome_devedor: string;
   apelido: string;
   descricao?: string;
@@ -20,6 +21,7 @@ export interface IBillReceivable extends Document {
 
 export interface ICreateBillReceivableDTO {
   usuario_id: string;
+  contato_id?: string | null;
   nome_devedor: string;
   apelido: string;
   descricao?: string;
@@ -33,6 +35,7 @@ export interface ICreateBillReceivableDTO {
 }
 
 export interface IUpdateBillReceivableDTO {
+  contato_id?: string | null;
   nome_devedor?: string;
   apelido?: string;
   descricao?: string;

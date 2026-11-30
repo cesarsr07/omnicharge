@@ -18,6 +18,10 @@ export class AssetService {
       throw new Error('Nome do ativo é obrigatório.');
     }
 
+<<<<<<< Updated upstream
+=======
+    // Verifica unicidade do código patrimonial para o usuário
+>>>>>>> Stashed changes
     const existente = await Asset.findOne({
       usuario_id: dados.usuario_id,
       codigo_patrimonio: dados.codigo_patrimonio.trim(),
@@ -27,6 +31,10 @@ export class AssetService {
       throw new Error(`Já existe um ativo cadastrado com o código ${dados.codigo_patrimonio}.`);
     }
 
+<<<<<<< Updated upstream
+=======
+    // Se houver contato_id, busca os dados do contato
+>>>>>>> Stashed changes
     if (dados.responsavel_contato_id) {
       const contato = await Contact.findById(dados.responsavel_contato_id);
       if (contato && !dados.responsavel_nome) {

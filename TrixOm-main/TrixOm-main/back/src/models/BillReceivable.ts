@@ -4,6 +4,7 @@ import { IBillReceivable } from '../types/billReceivable.types';
 const BillReceivableSchema = new Schema<IBillReceivable>(
   {
     usuario_id: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    contato_id: { type: Schema.Types.ObjectId, ref: 'Contact', default: null, index: true },
     nome_devedor: { type: String, required: true, trim: true },
     apelido: { type: String, required: true, trim: true },
     descricao: { type: String, default: '' },

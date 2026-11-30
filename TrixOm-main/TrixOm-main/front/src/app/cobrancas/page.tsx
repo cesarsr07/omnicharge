@@ -7,6 +7,11 @@ import {
   CheckCircle2,
   Plus,
   Receipt,
+  QrCode,
+  Copy,
+  Check,
+  Loader2,
+  Sparkles,
 } from 'lucide-react';
 import { MainLayout } from '../../components/layout/MainLayout';
 import { Header } from '../../components/layout/Header';
@@ -15,7 +20,9 @@ import { StatusBadge } from '../../components/ui/Badge';
 import { Modal } from '../../components/ui/Modal';
 import { useAuth } from '../../contexts/auth-context';
 import { billReceivableApi } from '../../api/billReceivableApi';
+import { paymentApi } from '../../api/paymentApi';
 import { BillReceivable } from '../../types/bill';
+import { IPaymentResponse } from '../../types/payment';
 
 export default function CobrancasPage() {
   const { user } = useAuth();
@@ -24,6 +31,14 @@ export default function CobrancasPage() {
   const [modalOpen, setModalOpen] = useState(false);
 
   const [contaEditando, setContaEditando] = useState<BillReceivable | null>(null);
+
+  // Estados para o Modal de Pagamento Pix
+  const [pixModalOpen, setPixModalOpen] = useState(false);
+  const [pixLoading, setPixLoading] = useState(false);
+  const [pixData, setPixData] = useState<IPaymentResponse | null>(null);
+  const [contaPix, setContaPix] = useState<BillReceivable | null>(null);
+  const [copiado, setCopiado] = useState(false);
+  const [simulando, setSimulando] = useState(false);
 
   const [nomeDevedor, setNomeDevedor] = useState('');
   const [apelido, setApelido] = useState('');
@@ -106,6 +121,78 @@ export default function CobrancasPage() {
   const fecharModal = () => {
     setModalOpen(false);
     setContaEditando(null);
+  };
+
+  // Polling para checar status do pagamento Pix aberto
+  useEffect(() => {
+    if (!pixModalOpen || !pixData?.id || pixData.status === 'pago') return;
+
+    const interval = setInterval(async () => {
+      try {
+        const atualizado = await paymentApi.buscarPorId(pixData.id);
+        if (atualizado.status !== pixData.status) {
+          setPixData(atualizado);
+          if (atualizado.status === 'pago') {
+            carregarDados();
+          }
+        }
+      } catch (err) {
+        console.error('Erro no polling do pagamento:', err);
+      }
+    }, 3000);
+
+    return () => clearInterval(interval);
+  }, [pixModalOpen, pixData]);
+
+  const abrirModalPix = async (conta: BillReceivable) => {
+    if (!user?._id) return;
+    setContaPix(conta);
+    setPixModalOpen(true);
+    setPixLoading(true);
+    setPixData(null);
+    setCopiado(false);
+
+    try {
+      const res = await paymentApi.gerarPix({
+        usuario_id: user._id,
+        valor: conta.valor,
+        descricao: conta.descricao || conta.apelido,
+        origem_tipo: 'cobranca',
+        origem_id: conta._id,
+        pagador: {
+          nome: conta.nome_devedor,
+          email: conta.email || user.email || 'financeiro@omnicharge.com',
+          telefone: conta.contato,
+        },
+      });
+      setPixData(res);
+    } catch (err: any) {
+      alert(err.message || 'Erro ao gerar Pix');
+      setPixModalOpen(false);
+    } finally {
+      setPixLoading(false);
+    }
+  };
+
+  const copiarChavePix = () => {
+    if (!pixData?.copia_cola) return;
+    navigator.clipboard.writeText(pixData.copia_cola);
+    setCopiado(true);
+    setTimeout(() => setCopiado(false), 2500);
+  };
+
+  const handleSimularAprovacao = async () => {
+    if (!pixData?.id) return;
+    setSimulando(true);
+    try {
+      const res = await paymentApi.simularAprovacao(pixData.id);
+      setPixData(res.pagamento);
+      carregarDados();
+    } catch (err: any) {
+      alert(err.message || 'Erro ao simular aprovação');
+    } finally {
+      setSimulando(false);
+    }
   };
 
   const handleCriarCobranca = async (e: React.FormEvent) => {
@@ -258,6 +345,15 @@ export default function CobrancasPage() {
                       </button>
 
                       <button
+                        onClick={() => abrirModalPix(conta)}
+                        className="px-3.5 py-1.5 bg-teal-500/10 hover:bg-teal-500 text-teal-400 hover:text-white rounded-xl text-xs font-bold border border-teal-500/30 transition-all shadow-sm flex items-center gap-1.5"
+                        title="Gerar cobrança Pix online"
+                      >
+                        <QrCode className="w-3.5 h-3.5" />
+                        <span>Pagar Pix</span>
+                      </button>
+
+                      <button
                         onClick={() => handleMarcarComoRecebido(conta._id)}
                         className="px-3.5 py-1.5 bg-emerald-500/10 hover:bg-emerald-500 text-emerald-400 hover:text-white rounded-xl text-xs font-bold border border-emerald-500/30 transition-all shadow-sm flex items-center gap-1.5"
                       >
@@ -360,6 +456,124 @@ export default function CobrancasPage() {
             )}
           </button>
         </form>
+      </Modal>
+
+      {/* Modal de Pagamento Pix */}
+      <Modal
+        isOpen={pixModalOpen}
+        onClose={() => setPixModalOpen(false)}
+        title={pixData?.status === 'pago' ? "Pagamento Confirmado!" : "Pagamento via Pix"}
+      >
+        <div className="space-y-5 text-center">
+          {pixLoading ? (
+            <div className="py-12 flex flex-col items-center justify-center space-y-3">
+              <Loader2 className="w-8 h-8 text-emerald-400 animate-spin" />
+              <p className="text-sm font-semibold text-slate-300">Gerando cobrança Pix segura...</p>
+            </div>
+          ) : pixData ? (
+            <>
+              {pixData.status === 'pago' ? (
+                <div className="py-8 flex flex-col items-center justify-center space-y-4">
+                  <div className="w-16 h-16 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center border border-emerald-500/30">
+                    <CheckCircle2 className="w-10 h-10" />
+                  </div>
+                  <div>
+                    <h3 className="text-xl font-bold text-slate-100">Pagamento Liquidado!</h3>
+                    <p className="text-sm text-slate-400 mt-1">
+                      A baixa foi efetuada e lançada no seu extrato financeiro.
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => setPixModalOpen(false)}
+                    className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm rounded-xl transition-all"
+                  >
+                    Concluir
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <div className="bg-slate-950/60 p-4 rounded-2xl border border-slate-800">
+                    <span className="text-xs text-slate-400 block mb-1">Valor a Transferir</span>
+                    <span className="text-3xl font-extrabold text-emerald-400">
+                      {formatCurrency(pixData.valor)}
+                    </span>
+                    <span className="text-xs text-slate-400 block mt-1">
+                      Beneficiário: {contaPix?.nome_devedor || 'Cliente'}
+                    </span>
+                  </div>
+
+                  {/* QR Code Container */}
+                  <div className="flex flex-col items-center justify-center p-4 bg-white rounded-2xl mx-auto w-56 h-56 shadow-inner">
+                    {pixData.qr_code_base64 ? (
+                      <img
+                        src={
+                          pixData.qr_code_base64.startsWith('data:')
+                            ? pixData.qr_code_base64
+                            : `data:image/svg+xml;base64,${pixData.qr_code_base64}`
+                        }
+                        alt="QR Code Pix"
+                        className="w-48 h-48 object-contain"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex flex-col items-center justify-center text-slate-800">
+                        <QrCode className="w-28 h-28 text-slate-900" />
+                        <span className="text-[10px] text-slate-500 mt-1 font-bold">QR Code Gerado</span>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Status Indicator */}
+                  <div className="flex items-center justify-center gap-2 text-xs font-semibold text-amber-400">
+                    <span className="relative flex h-2.5 w-2.5">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+                      <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-500"></span>
+                    </span>
+                    <span>Aguardando transferência via banco ou app...</span>
+                  </div>
+
+                  {/* Copia e Cola */}
+                  {pixData.copia_cola && (
+                    <div className="space-y-2 text-left">
+                      <label className="text-xs font-bold text-slate-300">Pix Copia e Cola:</label>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          readOnly
+                          value={pixData.copia_cola}
+                          className="w-full px-3 py-2 bg-slate-950/80 border border-slate-800 rounded-xl text-slate-400 text-xs font-mono select-all focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          onClick={copiarChavePix}
+                          className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl flex items-center gap-1.5 transition-all shadow-md shrink-0"
+                        >
+                          {copiado ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                          <span>{copiado ? 'Copiado!' : 'Copiar'}</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Botão de Simulação Sandbox para Demonstração / Testes */}
+                  <div className="pt-2 border-t border-slate-800/80">
+                    <button
+                      type="button"
+                      disabled={simulando}
+                      onClick={handleSimularAprovacao}
+                      className="w-full py-2 px-3 bg-slate-800/80 hover:bg-slate-700/80 text-slate-300 hover:text-white rounded-xl text-xs font-medium border border-slate-700/60 transition-all flex items-center justify-center gap-2"
+                      title="Simula a confirmação imediata enviada pelo Webhook do Gateway"
+                    >
+                      <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                      <span>{simulando ? 'Processando baixa...' : 'Simular Confirmação de Pagamento (Modo Teste)'}</span>
+                    </button>
+                  </div>
+                </>
+              )}
+            </>
+          ) : (
+            <p className="text-sm text-slate-400">Não foi possível carregar os dados de pagamento.</p>
+          )}
+        </div>
       </Modal>
     </MainLayout>
   );

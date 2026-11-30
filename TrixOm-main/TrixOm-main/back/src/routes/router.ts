@@ -5,6 +5,11 @@ import { productController } from '../controllers/productController';
 import { billPayableController } from '../controllers/billPayableController';
 import { billReceivableController } from '../controllers/billReceivableController';
 import { financialExtractController } from '../controllers/financialExtractController';
+<<<<<<< Updated upstream
+=======
+import { paymentController } from '../controllers/paymentController';
+import { paymentWebhookController } from '../controllers/paymentWebhookController';
+>>>>>>> Stashed changes
 import { assetController } from '../controllers/assetController';
 
 const router = Router();
@@ -67,6 +72,24 @@ router.get('/extrato', (req, res) => financialExtractController.listar(req, res)
 router.get('/extrato/balanco', (req, res) => financialExtractController.obterBalanco(req, res));
 
 // =========================================================
+<<<<<<< Updated upstream
+=======
+// ROTAS DE PAGAMENTOS
+// =========================================================
+router.post('/pagamentos/pix', (req, res) => paymentController.criarPix(req, res));
+router.post('/pagamentos/cartao', (req, res) => paymentController.criarCartao(req, res));
+router.get('/pagamentos/:id', (req, res) => paymentController.buscarPorId(req, res));
+router.get('/pagamentos/origem/:tipo/:id', (req, res) => paymentController.buscarPorOrigem(req, res));
+router.post('/pagamentos/:id/simular-aprovacao', (req, res) => paymentController.simularAprovacao(req, res));
+
+// =========================================================
+// ROTAS DE WEBHOOKS
+// =========================================================
+router.post('/webhooks/mercadopago', (req, res) => paymentWebhookController.receberMercadoPago(req, res));
+router.post('/webhooks/:gateway', (req, res) => paymentWebhookController.receberGenerico(req, res));
+
+// =========================================================
+>>>>>>> Stashed changes
 // ROTAS DE ATIVOS / PATRIMÔNIO
 // =========================================================
 router.post('/ativos', (req, res) => assetController.criar(req, res));
